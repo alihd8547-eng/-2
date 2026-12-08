@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>فرم مدیریت مشاوران و صورتجلسات گاوداری فرادانه</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Vazirmatn', Tahoma, sans-serif;
+      background-color: #f3f6fa;
+    }
+    .excel-header {
+      background: linear-gradient(135deg, #1e3a5f 0%, #274c77 100%);
+    }
+    .tab-active {
+      background-color: #ffffff;
+      color: #1e3a5f;
+      border-top: 3px solid #1e3a5f;
+      font-weight: 700;
+    }
+    .tab-inactive {
+      background-color: #e5ecf4;
+      color: #4b5563;
+    }
+  </style>
+</head>
+<body class="min-h-screen text-gray-800">
+
+  <!-- Top Banner (matching Excel Header) -->
+  <header class="excel-header text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 py-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div>
+        <h1 class="text-xl md:text-2xl font-bold">
+          فرم ثبت بازدیدها و آرشیو صورتجلسات مشاوران شیر و گوشت فرادانه
+        </h1>
+        <p class="text-sm text-blue-100 mt-1">
+          ثبت سوابق حضور دامپزشکان، متخصصین تغذیه و مشاوران
+        </p>
+      </div>
+      <div class="flex items-center gap-3">
+        <a href="/api/export"
+           class="bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-medium shadow transition flex items-center gap-2">
+          <span>📥</span>
+          <span>خروجی اکسل (.xlsx)</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- Sheet Tabs (matching Excel Sheets) -->
+    <div class="max-w-7xl mx-auto px-4 flex gap-1 mt-2">
+      <button id="tab-meetings" onclick="switchTab('meetings')"
+              class="tab-active px-5 py-2.5 rounded-t-lg text-sm transition">
+        📋 ثبت صورتجلسات مشاوران
+      </button>
+      <button id="tab-consultants" onclick="switchTab('consultants')"
+              class="tab-inactive px-5 py-2.5 rounded-t-lg text-sm transition">
+        👨‍⚕️ لیست مشاوران
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6">
+
+    <!-- ==================== TAB 1: MEETINGS ==================== -->
+    <section id="section-meetings">
+      <!-- Toolbar -->
+      <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-5 flex flex-col md:flex-row gap-3 justify-between items-center">
+        <div class="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
+          <input id="search-input" type="text" oninput="loadMeetings()"
+                 placeholder="جستجو در موضوع، مشاور، تاریخ..."
+                 class="border border-gray-300 rounded-lg px-3 py-2 text-sm w-full sm:w-64 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <select id="filter-consultant" onchange="loadMeetings()"
+                  class="border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="همه">همه مشاوران</option>
+          </select>
+        </div>
+        <button onclick="openMeetingModal()"
+                class="bg-blue-700 hover:bg-blue-800 text-white px-4 py-2 rounded-lg text-sm font-medium shadow transition w-full md:w-auto">
+          ➕ ثبت بازدید / صورتجلسه جدید
+        </button>
+      </div>
+
+      <!-- Meetings Table (Exact 7 Excel Columns + Actions) -->
+      <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-x-auto">
+        <table class="w-full text-sm text-center border-collapse">
+          <thead>
+            <tr class="bg-[#1e3a5f] text-white">
+              <th class="py-3 px-3 border border-blue-900/30 w-14">ردیف</th>
+              <th class="py-3 px-3 border border-blue-900/30 w-28">تاریخ بازدید</th>
+              <th class="py-3 px-3 border border-blue-900/30">نام و نام خانوادگی مشاور</th>
+              <th class="py-3 px-3 border border-blue-900/30">حوزه تخصصی</th>
+              <th class="py-3 px-3 border border-blue-900/30">موضوع جلسه</th>
+              <th class="py-3 px-3 border border-blue-900/30">لینک فایل صورتجلسه</th>
+              <th class="py-3 px-3 border border-blue-900/30">لینک فایل اقدامات</th>
+              <th class="py-3 px-3 border border-blue-900/30 w-20">عملیات</th>
+            </tr>
+          </thead>
+          <tbody id="meetings-tbody" class="divide-y divide-gray-200">
+            <!-- Populated by JS -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: CONSULTANTS ==================== -->
+    <section id="section-consultants" class="hidden">
+      <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-5 flex flex-col sm:flex-row gap-3 justify-between items-center">
+        <div class="flex items-center gap-3">
+          <h2 class="font-bold text-gray-700">اطلاعات مشاوران گاوداری</h2>
+          <select id="filter-status" onchange="loadConsultants()"
+                  class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm bg-white">
+            <option value="همه">همه وضعیت‌ها</option>
+            <option value="فعال">فعال</option>
+            <option value="غیرفعال">غیرفعال</option>
+          </select>
+        </div>
+        <button onclick="openConsultantModal()"
+                class="bg-blue-700 hover:bg-blue-800 text-white px-4 py-2 rounded-lg text-sm font-medium shadow transition">
+          ➕ افزودن مشاور جدید
+        </button>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-x-auto">
+        <table class="w-full text-sm text-center border-collapse">
+          <thead>
+            <tr class="bg-[#1e3a5f] text-white">
+              <th class="py-3 px-3 border border-blue-900/30 w-14">ردیف</th>
+              <th class="py-3 px-3 border border-blue-900/30">نام و نام خانوادگی مشاور</th>
+              <th class="py-3 px-3 border border-blue-900/30">حوزه تخصصی</th>
+              <th class="py-3 px-3 border border-blue-900/30">شماره تماس</th>
+              <th class="py-3 px-3 border border-blue-900/30">وضعیت همکاری</th>
+              <th class="py-3 px-3 border border-blue-900/30 w-28">عملیات</th>
+            </tr>
+          </thead>
+          <tbody id="consultants-tbody" class="divide-y divide-gray-200">
+            <!-- Populated by JS -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MODAL: ADD MEETING ==================== -->
+  <div id="meeting-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-6">
+      <div class="flex justify-between items-center border-b pb-3 mb-4">
+        <h3 class="text-lg font-bold text-[#1e3a5f]">ثبت بازدید و صورتجلسه جدید</h3>
+        <button onclick="closeMeetingModal()" class="text-gray-400 hover:text-gray-600 text-xl">&times;</button>
+      </div>
+      <form id="meeting-form" onsubmit="submitMeeting(event)" class="space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1">تاریخ بازدید (شمسی) *</label>
+            <input name="visit_date" required placeholder="مثلاً 1405/09/17"
+                   class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1">نام و نام خانوادگی مشاور *</label>
+            <select id="meeting-consultant-select" name="consultant_name" required onchange="autoFillSpecialty()"
+                    class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white">
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">حوزه تخصصی</label>
+          <input id="meeting-specialty-input" name="specialty" placeholder="تغذیه، مامایی، آزمایشگاه..."
+                 class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">موضوع جلسه *</label>
+          <input name="subject" required placeholder="موضوع بازدید یا جلسه..."
+                 class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1">آپلود فایل صورتجلسه</label>
+            <input type="file" name="minutes_file" class="w-full text-xs text-gray-600" />
+            <input name="minutes_link" placeholder="یا نام/لینک فایل..."
+                   class="w-full border border-gray-300 rounded-lg px-2 py-1.5 text-xs mt-1.5" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1">آپلود فایل اقدامات</label>
+            <input type="file" name="actions_file" class="w-full text-xs text-gray-600" />
+            <input name="actions_link" placeholder="یا نام/لینک فایل..."
+                   class="w-full border border-gray-300 rounded-lg px-2 py-1.5 text-xs mt-1.5" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-3 border-t">
+          <button type="button" onclick="closeMeetingModal()"
+                  class="px-4 py-2 rounded-lg text-sm border border-gray-300 hover:bg-gray-100">انصراف</button>
+          <button type="submit"
+                  class="px-5 py-2 rounded-lg text-sm bg-blue-700 hover:bg-blue-800 text-white font-medium">ثبت در سیستم</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ADD/EDIT CONSULTANT ==================== -->
+  <div id="consultant-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
+      <div class="flex justify-between items-center border-b pb-3 mb-4">
+        <h3 id="consultant-modal-title" class="text-lg font-bold text-[#1e3a5f]">افزودن مشاور جدید</h3>
+        <button onclick="closeConsultantModal()" class="text-gray-400 hover:text-gray-600 text-xl">&times;</button>
+      </div>
+      <form id="consultant-form" onsubmit="submitConsultant(event)" class="space-y-4">
+        <input type="hidden" id="consultant-id" />
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">نام و نام خانوادگی مشاور *</label>
+          <input id="c-name" required class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">حوزه تخصصی</label>
+          <input id="c-specialty" placeholder="تغذیه و جیره‌نویسی، مامایی، آزمایشگاه..."
+                 class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1">شماره تماس</label>
+            <input id="c-phone" dir="ltr" placeholder="0912..."
+                   class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm text-left" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1">وضعیت همکاری</label>
+            <select id="c-status" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white">
+              <option value="فعال">فعال</option>
+              <option value="غیرفعال">غیرفعال</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-3 border-t">
+          <button type="button" onclick="closeConsultantModal()"
+                  class="px-4 py-2 rounded-lg text-sm border border-gray-300 hover:bg-gray-100">انصراف</button>
+          <button type="submit"
+                  class="px-5 py-2 rounded-lg text-sm bg-blue-700 hover:bg-blue-800 text-white font-medium">ذخیره</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    let consultantsCache = [];
+
+    function switchTab(tab) {
+      const mSec = document.getElementById('section-meetings');
+      const cSec = document.getElementById('section-consultants');
+      const mTab = document.getElementById('tab-meetings');
+      const cTab = document.getElementById('tab-consultants');
+
+      if (tab === 'meetings') {
+        mSec.classList.remove('hidden');
+        cSec.classList.add('hidden');
+        mTab.className = 'tab-active px-5 py-2.5 rounded-t-lg text-sm transition';
+        cTab.className = 'tab-inactive px-5 py-2.5 rounded-t-lg text-sm transition';
+      } else {
+        cSec.classList.remove('hidden');
+        mSec.classList.add('hidden');
+        cTab.className = 'tab-active px-5 py-2.5 rounded-t-lg text-sm transition';
+        mTab.className = 'tab-inactive px-5 py-2.5 rounded-t-lg text-sm transition';
+      }
+    }
+
+    async function loadConsultants() {
+      const status = document.getElementById('filter-status').value;
+      const res = await fetch(`/api/consultants?status=${encodeURIComponent(status)}`);
+      const data = await res.json();
+
+      if (status === 'همه') {
+        consultantsCache = data;
+        populateConsultantDropdowns(data);
+      }
+
+      const tbody = document.getElementById('consultants-tbody');
+      if (data.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-gray-400">مشاوری ثبت نشده است</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = data.map((c, idx) => `
+        <tr class="hover:bg-blue-50/40 transition">
+          <td class="py-3 px-3 border border-gray-200 font-medium">${idx + 1}</td>
+          <td class="py-3 px-3 border border-gray-200 font-semibold text-gray-800">${c.full_name}</td>
+          <td class="py-3 px-3 border border-gray-200">${c.specialty || '-'}</td>
+          <td class="py-3 px-3 border border-gray-200" dir="ltr">${c.phone || '-'}</td>
+          <td class="py-3 px-3 border border-gray-200">
+            <span class="px-2.5 py-1 rounded-full text-xs font-medium ${c.status === 'فعال' ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-200 text-gray-600'}">
+              ${c.status}
+            </span>
+          </td>
+          <td class="py-3 px-3 border border-gray-200">
+            <button onclick='editConsultant(${JSON.stringify(c)})' class="text-blue-600 hover:underline text-xs ml-2">ویرایش</button>
+            <button onclick="deleteConsultant(${c.id})" class="text-red-600 hover:underline text-xs">حذف</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function populateConsultantDropdowns(list) {
+      const filterSel = document.getElementById('filter-consultant');
+      const currentFilter = filterSel.value;
+      filterSel.innerHTML = '<option value="همه">همه مشاوران</option>' +
+        list.map(c => `<option value="${c.full_name}">${c.full_name}</option>`).join('');
+      if (currentFilter) filterSel.value = currentFilter;
+
+      const modalSel = document.getElementById('meeting-consultant-select');
+      modalSel.innerHTML = '<option value="">انتخاب مشاور...</option>' +
+        list.filter(c => c.status === 'فعال').map(c => `<option value="${c.full_name}">${c.full_name}</option>`).join('');
+    }
+
+    function autoFillSpecialty() {
+      const name = document.getElementById('meeting-consultant-select').value;
+      const found = consultantsCache.find(c => c.full_name === name);
+      if (found) {
+        document.getElementById('meeting-specialty-input').value = found.specialty || '';
+      }
+    }
+
+    async function loadMeetings() {
+      const q = document.getElementById('search-input').value;
+      const consultant = document.getElementById('filter-consultant').value;
+      const res = await fetch(`/api/meetings?q=${encodeURIComponent(q)}&consultant=${encodeURIComponent(consultant)}`);
+      const data = await res.json();
+
+      const tbody = document.getElementById('meetings-tbody');
+      if (data.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" class="py-6 text-gray-400">هیچ صورتجلسه‌ای یافت نشد</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = data.map((m, idx) => `
+        <tr class="hover:bg-blue-50/40 transition">
+          <td class="py-3 px-3 border border-gray-200 font-medium">${idx + 1}</td>
+          <td class="py-3 px-3 border border-gray-200 whitespace-nowrap">${m.visit_date}</td>
+          <td class="py-3 px-3 border border-gray-200 font-semibold text-gray-800">${m.consultant_name}</td>
+          <td class="py-3 px-3 border border-gray-200">${m.specialty || '-'}</td>
+          <td class="py-3 px-3 border border-gray-200 text-right">${m.subject}</td>
+          <td class="py-3 px-3 border border-gray-200">
+            ${m.minutes_file
+              ? (m.minutes_url
+                  ? `<a href="${m.minutes_url}" target="_blank" class="text-blue-600 hover:underline text-xs break-all">📄 ${m.minutes_file}</a>`
+                  : `<span class="text-gray-600 text-xs break-all">📄 ${m.minutes_file}</span>`)
+              : '<span class="text-gray-300">-</span>'}
+          </td>
+          <td class="py-3 px-3 border border-gray-200">
+            ${m.actions_file
+              ? (m.actions_url
+                  ? `<a href="${m.actions_url}" target="_blank" class="text-emerald-600 hover:underline text-xs break-all">📎 ${m.actions_file}</a>`
+                  : `<span class="text-gray-600 text-xs break-all">📎 ${m.actions_file}</span>`)
+              : '<span class="text-gray-300">-</span>'}
+          </td>
+          <td class="py-3 px-3 border border-gray-200">
+            <button onclick="deleteMeeting(${m.id})" class="text-red-600 hover:underline text-xs">حذف</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // Meeting Modal
+    function openMeetingModal() {
+      document.getElementById('meeting-form').reset();
+      document.getElementById('meeting-modal').classList.remove('hidden');
+      document.getElementById('meeting-modal').classList.add('flex');
+    }
+    function closeMeetingModal() {
+      document.getElementById('meeting-modal').classList.add('hidden');
+      document.getElementById('meeting-modal').classList.remove('flex');
+    }
+
+    async function submitMeeting(e) {
+      e.preventDefault();
+      const formData = new FormData(e.target);
+      const res = await fetch('/api/meetings', { method: 'POST', body: formData });
+      if (res.ok) {
+        closeMeetingModal();
+        loadMeetings();
+      } else {
+        const err = await res.json();
+        alert(err.detail || 'خطا در ثبت اطلاعات');
+      }
+    }
+
+    async function deleteMeeting(id) {
+      if (!confirm('آیا از حذف این صورتجلسه مطمئن هستید؟')) return;
+      await fetch(`/api/meetings/${id}`, { method: 'DELETE' });
+      loadMeetings();
+    }
+
+    // Consultant Modal
+    function openConsultantModal() {
+      document.getElementById('consultant-modal-title').innerText = 'افزودن مشاور جدید';
+      document.getElementById('consultant-form').reset();
+      document.getElementById('consultant-id').value = '';
+      document.getElementById('consultant-modal').classList.remove('hidden');
+      document.getElementById('consultant-modal').classList.add('flex');
+    }
+    function editConsultant(c) {
+      document.getElementById('consultant-modal-title').innerText = 'ویرایش اطلاعات مشاور';
+      document.getElementById('consultant-id').value = c.id;
+      document.getElementById('c-name').value = c.full_name;
+      document.getElementById('c-specialty').value = c.specialty || '';
+      document.getElementById('c-phone').value = c.phone || '';
+      document.getElementById('c-status').value = c.status || 'فعال';
+      document.getElementById('consultant-modal').classList.remove('hidden');
+      document.getElementById('consultant-modal').classList.add('flex');
+    }
+    function closeConsultantModal() {
+      document.getElementById('consultant-modal').classList.add('hidden');
+      document.getElementById('consultant-modal').classList.remove('flex');
+    }
+
+    async function submitConsultant(e) {
+      e.preventDefault();
+      const id = document.getElementById('consultant-id').value;
+      const payload = {
+        full_name: document.getElementById('c-name').value,
+        specialty: document.getElementById('c-specialty').value,
+        phone: document.getElementById('c-phone').value,
+        status: document.getElementById('c-status').value,
+      };
+      const url = id ? `/api/consultants/${id}` : '/api/consultants';
+      const method = id ? 'PUT' : 'POST';
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        closeConsultantModal();
+        await loadConsultants();
+      } else {
+        const err = await res.json();
+        alert(err.detail || 'خطا در ذخیره اطلاعات');
+      }
+    }
+
+    async function deleteConsultant(id) {
+      if (!confirm('آیا از حذف این مشاور مطمئن هستید؟')) return;
+      await fetch(`/api/consultants/${id}`, { method: 'DELETE' });
+      loadConsultants();
+    }
+
+    // Initial Load
+    (async function init() {
+      await loadConsultants();
+      await loadMeetings();
+    })();
+  </script>
+</body>
+</html>
